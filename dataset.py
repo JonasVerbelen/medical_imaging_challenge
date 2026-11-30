@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pandas as pd
 from torch.utils.data import Dataset
-
+from sklearn.model_selection import StratifiedGroupKFold
 
 def read_metadata(path, training=True):
     """Read metadata and return a pandas DataFrame.
@@ -39,6 +39,26 @@ def split_metadata(metadata, seed=42):
         - Every input row belongs to exactly one split.
         - The split is reproducible.
     """
+    splitter = StratifiedGroupKFold(n_splits=5, shuffle = True, random_state=seed)
+    train_idx, val_idx = next(splitter.split(metadata, y=metadata["target"], groups=metadata["patient_id"])) #split the data into training and validation sets using StratifiedGroupKFold to ensure no patient overlaps
+
+    #check patient overlap
+    train_metadata = metadata.iloc[train_idx].reset_index(drop=True)
+    val_metadata = metadata.iloc[val_idx].reset_index(drop=True)
+    train_patients = set(train_metadata["patient_id"])
+    val_patients = set(val_metadata["patient_id"])
+
+    if train_patients & val_patients:
+        raise ValueError("Patients appear in both training and validation sets")
+
+    #check class distributions
+    if train_metadata["target"].nunique() != 2 or val_metadata["target"].nunique() != 2:
+        raise ValueError("Both splits must contain both target classes")
+    #check that every input row belongs to exactly one split
+    if len(train_metadata) + len(val_metadata) != len(metadata):
+        raise ValueError("Every input row must belong to exactly one split")
+    return train_metadata, val_metadata 
+
     # TODO: Split the data using patient_id as the grouping variable.
     # Hint: Consider sklearn.model_selection.StratifiedGroupKFold.
     # TODO: Check patient overlap and class distributions.
