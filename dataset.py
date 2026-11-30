@@ -5,7 +5,8 @@ import pandas as pd
 import torch
 from torch.utils.data import Dataset
 from sklearn.model_selection import StratifiedGroupKFold
-from torchvision import io, transforms
+import io
+from torchvision import transforms
 from PIL import Image
 
 
