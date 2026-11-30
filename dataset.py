@@ -11,6 +11,19 @@ def read_metadata(path, training=True):
         Training: isic_id, patient_id, target
         Test: isic_id
     """
+    metadata = pd.read_csv(path) #read the CSV file into a dataframe
+    required_columns = ["isic_id"] 
+    if training:
+        required_columns += ["patient_id", "target"]
+    for col in required_columns:
+        if col not in metadata.columns: #check required columns
+            raise ValueError(f"Missing required column: {col}")
+    if metadata[required_columns].isnull().any().any(): #check for missing indentifiers
+        raise ValueError("Missing identifiers in required columns")
+    if training and not metadata["target"].isin([0,1]).all(): #check that training targets contain only 0 and 1
+        raise ValueError("Training targets must contain only 0 and 1")
+
+    return metadata
     # TODO: Read the CSV file.
     # TODO: Check required columns and missing identifiers.
     # TODO: Check that training targets contain only 0 and 1.
