@@ -3,6 +3,7 @@ from pathlib import Path
 import pandas as pd
 from torch.utils.data import Dataset
 from sklearn.model_selection import StratifiedGroupKFold
+from torchvision import transforms
 
 def read_metadata(path, training=True):
     """Read metadata and return a pandas DataFrame.
@@ -67,11 +68,20 @@ def split_metadata(metadata, seed=42):
 
 def build_transforms(image_size=224, training=True):
     """Return a transform mapping an RGB PIL image to a tensor [3, H, W]."""
+    transform_list = [transforms.Resize((image_size, image_size))]
+    if training: #define data augmentation transforms only for training
+        transform_list.extend([
+            transforms.RandomHorizontalFlip(p=0.5),transforms.RandomVerticalFlip(p=0.5),transforms.RandomRotation(degrees=15),transforms.ColorJitter(brightness=0.1, contrast=0.1, saturation=0.1)])
+    #convert to tensor and normalize
+    transform_list.extend([transforms.ToTensor(),transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])])
+    return transforms.Compose(transform_list)
+        
     # TODO: Resize the image.
     # TODO: Apply augmentation only during training.
     # TODO: Convert to a tensor and normalize.
     raise NotImplementedError("TODO: define image transforms")
-
+    #deze code gaat voor trainingdata de afbeelding resizen naar 224X224 pixels, vervolgens augmentatie toepassen zoals horizontaal en verticaal flippen, roteren tot 15 graden en de helderheid en contrast aanpassen. 
+    #Daarna zet het de afbeelding om naar een tensor en normaliseert dit. De validatie data wordt alleen geresized en omgezet naar een tensor en genormaliseerd.
 
 class ISICDataset(Dataset):
     """Load images from a competition HDF5 file.
