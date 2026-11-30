@@ -1,9 +1,13 @@
 from pathlib import Path
 
+import h5py
 import pandas as pd
+import torch
 from torch.utils.data import Dataset
 from sklearn.model_selection import StratifiedGroupKFold
-from torchvision import transforms
+from torchvision import io, transforms
+from PIL import Image
+
 
 def read_metadata(path, training=True):
     """Read metadata and return a pandas DataFrame.
@@ -98,29 +102,42 @@ class ISICDataset(Dataset):
 """
 
 
-def __init__(self, metadata, image_path, transform, training=True):
-    self.metadata = metadata.reset_index(drop=True).copy()
-    self.image_path = Path(image_path)
-    self.transform = transform
-    self.training = training
+    def __init__(self, metadata, image_path, transform, training=True):
+        self.metadata = metadata.reset_index(drop=True).copy()
+        self.image_path = Path(image_path)
+        self.transform = transform
+        self.training = training
 
 
-def __len__(self):
-    return len(self.metadata)
+    def __len__(self):
+        return len(self.metadata)
 
 
-def __getitem__(self, index):
-    row = self.metadata.iloc[index]
-    isic_id = row["isic_id"]
+    def __getitem__(self, index):
+        row = self.metadata.iloc[index]
+        isic_id = row["isic_id"]
 
-    # TODO: Open the HDF5 file using h5py.File.
-    # TODO: Read the encoded image bytes using isic_id as the key.
-    # Hint: Decode the bytes using io.BytesIO and PIL.Image.
-    # TODO: Convert the image to RGB and apply self.transform.
-    # TODO: Return a dictionary following the contract above.
-    # Include target only when self.training is True.
-    #
-    # Use a context manager for the HDF5 file. Do not share an
-    # open file handle between DataLoader workers.
+        # TODO: Open the HDF5 file using h5py.File.
+        # TODO: Read the encoded image bytes using isic_id as the key.
+        # Hint: Decode the bytes using io.BytesIO and PIL.Image.
+        # TODO: Convert the image to RGB and apply self.transform.
+        # TODO: Return a dictionary following the contract above.
+        # Include target only when self.training is True.
+        #
+        # Use a context manager for the HDF5 file. Do not share an
+        # open file handle between DataLoader workers.
+        with h5py.File(self.image_path, "r") as file: #read the HDF5 file using h5py
+            image_bytes = file[isic_id][()] #read the encoded image bytes using isic_id as the key
+        with Image.open(io.BytesIO(image_bytes)) as img: #decode the bytes using io.BytesIO and PIL.Image
+            image = img.convert("RGB") #convert the image to RGB
+        image = self.transform(image) #apply the transform
 
-    raise NotImplementedError(f"TODO: load image {isic_id}")
+        #create the output dictionary
+        output = {"image": image, "isic_id": isic_id}
+        if self.training:
+            target = row["target"]
+            output["target"] = torch.tensor(target, dtype=torch.float32) #add the target to the output dictionary if training is True
+        return output
+
+
+        raise NotImplementedError(f"TODO: load image {isic_id}")
