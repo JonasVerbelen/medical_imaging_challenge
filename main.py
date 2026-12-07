@@ -31,7 +31,25 @@ def run_training(args):
     val_loader = DataLoader(val_dataset, batch_size=args.batch_size, shuffle=False, num_workers=args.num_workers) #create validation dataloader
 
     print(f"Training samples: {len(train_dataset)}, Validation samples: {len(val_dataset)}")
+    model = SkinLesionClassifier().to(device) #initialize the model and move it to the specified device
+    criterion = nn.BCEWithLogitsLoss() #define the loss function for binary classification
+    optimizer = torch.optim.Adam(model.parameters(), lr=args.lr) #define the optimizer
+    print("Model initialized and ready for training.")
 
+    for epoch in range(args.epochs):
+       model.train() #set model to training mode
+       running_loss = 0.0
+       for batch in train_loader:
+           images = batch["image"].to(device) #move images to the specified device
+           targets = batch["target"].float().to(device) #move targets to the specified device and convert to float
+           optimizer.zero_grad() #zero the gradients
+           logits = model(images) #forward pass through the model
+           loss = criterion(logits, targets) #compute the loss
+           loss.backward() #backward pass to compute gradients
+           optimizer.step() #update model parameters
+           running_loss += loss.item() * images.size(0) #accumulate the loss
+    train_loss = running_loss / len(train_dataset)
+    print(f"Epoch {epoch+1}/{args.epochs}, Training Loss: {train_loss:.4f}")
 
 
 def run_prediction(args):
