@@ -1,4 +1,6 @@
+
 from torch import nn
+import torch
 
 
 class SkinLesionClassifier(nn.Module):
@@ -7,7 +9,36 @@ class SkinLesionClassifier(nn.Module):
 
         # TODO: Define a small CNN or adapt a torchvision backbone.
         # TODO: Define a classification head with one output per image.
+        self.features = nn.Sequential(
+            #convolutional layer 1
+            nn.Conv2d(in_channels=3, out_channels=15, kernel_size=3, padding=1), #herkent beeldkenmerken zoals randen en texturen
+            nn.ReLU(), #introduceert niet-lineariteit
+            nn.MaxPool2d(2), #verkleint de ruimtelijke dimensies waardoor computatie efficienter wordt en overfitting wordt verminderd
+            #convolutional layer 2
+            nn.Conv2d(in_channels=15, out_channels=32, kernel_size=3, padding=1),
+            nn.ReLU(),
+            nn.MaxPool2d(2),
+            #convolutional layer 3
+            nn.Conv2d(in_channels=32, out_channels=32, kernel_size=3, padding=1),
+            nn.ReLU(),
+            nn.MaxPool2d(2),
+            #convolutional layer 4
+            nn.Conv2d(in_channels=32, out_channels=64, kernel_size=3, padding=1),
+            nn.ReLU(),
+            nn.MaxPool2d(2),
+            #convolutional layer 5
+            nn.Conv2d(in_channels=64, out_channels=64, kernel_size=3, padding=1),
+            nn.ReLU(),
+            nn.MaxPool2d(2),
 
+            nn.AdaptiveAvgPool2d((1, 1)) #reduce the spatial dimensions to 1x1
+        )
+
+        self.classifier = nn.Sequential(
+            nn.Flatten(),
+            nn.Linear(64, 64),  # Assuming binary classification
+            nn.ReLU()  # Use ReLU or remove if you want raw logits
+        )
         raise NotImplementedError("TODO: define model layers")
 
     def forward(self, images):
@@ -24,19 +55,31 @@ class SkinLesionClassifier(nn.Module):
         # TODO: Return logits with the required shape.
         #
         # Do not apply sigmoid here when using BCEWithLogitsLoss.
+        features = self.features(images) # extract features from the images using the CNN layers
+        logits = self.classifier(features) #apply classification head
+        return logits.squeeze(1)  # Ensure shape is [B] instead of [B, 1]
 
         raise NotImplementedError("TODO: implement the forward pass")
 
 
+
 def predict(model, loader, device):
-  """Generate predictions.
+    """Generate predictions."""
 
-  Returns:
-      A tuple (isic_ids, probabilities) containing aligned lists.
-      Each probability must be a finite number in [0, 1].
-  """
-  # TODO: Enable evaluation mode and disable gradient computation.
-  # TODO: Compute logits and convert them to probabilities.
-  # TODO: Preserve the association between image IDs and predictions.
+    model.eval() #zet model in evalutie mode, zodat dropout en batchnorm layers anders werken dan tijdens training
+    isic_ids = []
+    probabilities = []
 
-  raise NotImplementedError("TODO: implement prediction")
+    with torch.no_grad():
+        for batch in loader: 
+            images = batch["image"].to(device) # zet de images op het juiste device (CPU of GPU)
+            logits = model(images) # voer de images door het model om de logits te krijgen
+            probs = torch.sigmoid(logits) #geef de kansen dat de images tot de positieve klasse behoren door de sigmoid functie toe te passen op de logits
+
+            isic_ids.extend(batch["isic_id"]) # voeg de isic_ids van de batch toe aan de lijst van alle isic_ids
+            probabilities.extend(probs.cpu().tolist()) #voeg de kansen van de batch toe aan de lijst van alle kansen, eerst omzetten naar CPU en dan naar een lijst
+
+    return isic_ids, probabilities
+
+
+ 
