@@ -1,4 +1,7 @@
+from xml.parsers.expat import model
+
 from torch import nn
+import torch
 
 
 class SkinLesionClassifier(nn.Module):
@@ -60,15 +63,24 @@ class SkinLesionClassifier(nn.Module):
         raise NotImplementedError("TODO: implement the forward pass")
 
 
+
 def predict(model, loader, device):
-  """Generate predictions.
+    """Generate predictions."""
 
-  Returns:
-      A tuple (isic_ids, probabilities) containing aligned lists.
-      Each probability must be a finite number in [0, 1].
-  """
-  # TODO: Enable evaluation mode and disable gradient computation.
-  # TODO: Compute logits and convert them to probabilities.
-  # TODO: Preserve the association between image IDs and predictions.
+    model.eval() #zet model in evalutie mode, zodat dropout en batchnorm layers anders werken dan tijdens training
+    isic_ids = []
+    probabilities = []
 
-  raise NotImplementedError("TODO: implement prediction")
+    with torch.no_grad():
+        for batch in loader: 
+            images = batch["image"].to(device) # zet de images op het juiste device (CPU of GPU)
+            logits = model(images) # voer de images door het model om de logits te krijgen
+            probs = torch.sigmoid(logits) #geef de kansen dat de images tot de positieve klasse behoren door de sigmoid functie toe te passen op de logits
+
+            isic_ids.extend(batch["isic_id"]) # voeg de isic_ids van de batch toe aan de lijst van alle isic_ids
+            probabilities.extend(probs.cpu().tolist()) #voeg de kansen van de batch toe aan de lijst van alle kansen, eerst omzetten naar CPU en dan naar een lijst
+
+    return isic_ids, probabilities
+
+
+ 
