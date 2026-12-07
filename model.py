@@ -37,9 +37,9 @@ class SkinLesionClassifier(nn.Module):
         self.classifier = nn.Sequential(
             nn.Flatten(),
             nn.Linear(64, 64),  # Assuming binary classification
-            nn.ReLU()  # Use ReLU or remove if you want raw logits
+            nn.ReLU(),  # Use ReLU or remove if you want raw logits
+            nn.Linear(64, 1)
         )
-        raise NotImplementedError("TODO: define model layers")
 
     def forward(self, images):
         """Return raw logits.
@@ -58,8 +58,6 @@ class SkinLesionClassifier(nn.Module):
         features = self.features(images) # extract features from the images using the CNN layers
         logits = self.classifier(features) #apply classification head
         return logits.squeeze(1)  # Ensure shape is [B] instead of [B, 1]
-
-        raise NotImplementedError("TODO: implement the forward pass")
 
 
 
