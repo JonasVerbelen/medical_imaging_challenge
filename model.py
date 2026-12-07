@@ -9,9 +9,9 @@ class SkinLesionClassifier(nn.Module):
         # TODO: Define a classification head with one output per image.
         self.features = nn.Sequential(
             #convolutional layer 1
-            nn.Conv2d(in_channels=3, out_channels=15, kernel_size=3, padding=1),
-            nn.ReLU(),
-            nn.MaxPool2d(2),
+            nn.Conv2d(in_channels=3, out_channels=15, kernel_size=3, padding=1), #herkent beeldkenmerken zoals randen en texturen
+            nn.ReLU(), #introduceert niet-lineariteit
+            nn.MaxPool2d(2), #verkleint de ruimtelijke dimensies waardoor computatie efficienter wordt en overfitting wordt verminderd
             #convolutional layer 2
             nn.Conv2d(in_channels=15, out_channels=32, kernel_size=3, padding=1),
             nn.ReLU(),
@@ -53,6 +53,9 @@ class SkinLesionClassifier(nn.Module):
         # TODO: Return logits with the required shape.
         #
         # Do not apply sigmoid here when using BCEWithLogitsLoss.
+        features = self.features(images) # extract features from the images using the CNN layers
+        logits = self.classifier(features) #apply classification head
+        return logits.squeeze(1)  # Ensure shape is [B] instead of [B, 1]
 
         raise NotImplementedError("TODO: implement the forward pass")
 
