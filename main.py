@@ -10,7 +10,8 @@ from dataset import (
 import torch
 from torch.utils.data import DataLoader
 from torch import nn
-from model import SkinLesionClassifier
+from model import SkinLesionClassifier, predict
+import pandas as pd
 import numpy as np
 from sklearn.metrics import roc_auc_score
 
@@ -94,9 +95,23 @@ def run_training(args):
         print(f"New best pAUC: {best_pauc:.4f}")
 
 def run_prediction(args):
-  """Load a checkpoint and export submission.csv."""
-  # TODO:
+    """Load a checkpoint and export submission.csv."""
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu") #set device to GPU if available, otherwise CPU
+    test_metadata = read_metadata(args.data_dir / "test-metadata.csv", training=False) #read test metadata from CSV file
+    test_transforms = build_transforms(args.image_size, training=False) #build data augmentation transforms for testing
+    test_dataset = ISICDataset(test_metadata, args.data_dir / "test-images.hdf5", test_transforms, training=False) #create test dataset
+    test_loader = DataLoader(test_dataset, batch_size=args.batch_size, shuffle=False, num_workers=args.num_workers) #create test dataloader
+    model = SkinLesionClassifier().to(device) #initialize the model and move it to the specified device
+    model.load_state_dict(torch.load(args.checkpoint, map_location=device)) #load the model checkpoint
 
+    isic_ids, probabilities = predict(model, test_loader, device) #generate predictions using the model
+    submission_df = pd.DataFrame({"isic_id": isic_ids, "target": probabilities}) #create a DataFrame for submission
+    args.output_dir.mkdir(parents=True, exist_ok=True) #create output directory if it doesn't exist
+    submission_df.to_csv(args.output_dir / "submission.csv", index=False) #save the submission DataFrame to a CSV file
+    print(f"Submission saved to {args.output_dir / 'submission.csv'}")
+
+  
+ 
 
 
 if __name__ == "__main__":
