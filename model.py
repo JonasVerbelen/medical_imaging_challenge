@@ -7,7 +7,36 @@ class SkinLesionClassifier(nn.Module):
 
         # TODO: Define a small CNN or adapt a torchvision backbone.
         # TODO: Define a classification head with one output per image.
+        self.features = nn.Sequential(
+            #convolutional layer 1
+            nn.Conv2d(in_channels=3, out_channels=15, kernel_size=3, padding=1),
+            nn.ReLU(),
+            nn.MaxPool2d(2),
+            #convolutional layer 2
+            nn.Conv2d(in_channels=15, out_channels=32, kernel_size=3, padding=1),
+            nn.ReLU(),
+            nn.MaxPool2d(2),
+            #convolutional layer 3
+            nn.Conv2d(in_channels=32, out_channels=32, kernel_size=3, padding=1),
+            nn.ReLU(),
+            nn.MaxPool2d(2),
+            #convolutional layer 4
+            nn.Conv2d(in_channels=32, out_channels=64, kernel_size=3, padding=1),
+            nn.ReLU(),
+            nn.MaxPool2d(2),
+            #convolutional layer 5
+            nn.Conv2d(in_channels=64, out_channels=64, kernel_size=3, padding=1),
+            nn.ReLU(),
+            nn.MaxPool2d(2),
 
+            nn.AdaptiveAvgPool2d((1, 1)) #reduce the spatial dimensions to 1x1
+        )
+
+        self.classifier = nn.Sequential(
+            nn.Flatten(),
+            nn.Linear(64, 64),  # Assuming binary classification
+            nn.ReLU()  # Use ReLU or remove if you want raw logits
+        )
         raise NotImplementedError("TODO: define model layers")
 
     def forward(self, images):
