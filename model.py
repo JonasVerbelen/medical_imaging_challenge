@@ -1,4 +1,3 @@
-from xml.parsers.expat import model
 
 from torch import nn
 import torch
