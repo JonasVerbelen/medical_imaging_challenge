@@ -1,5 +1,6 @@
 import argparse
 from pathlib import Path
+from xml.parsers.expat import model
 from dataset import (
     ISICDataset,
     build_transforms,
@@ -10,6 +11,19 @@ import torch
 from torch.utils.data import DataLoader
 from torch import nn
 from model import SkinLesionClassifier
+import numpy as np
+from sklearn.metrics import roc_auc_score
+
+def compute_auc(targets, probabilities):
+   targets = np.array(targets)
+   probabilities = np.array(probabilities)
+   min_tpr = 0.8
+   max_fpr = 0.2
+   inverted_targets = 1 - targets
+   inverted_probabilities = 1 - probabilities
+   standard_auc = roc_auc_score(inverted_targets, inverted_probabilities, max_fpr=max_fpr)
+   pauc = (0.5 * max_fpr**2 + (max_fpr-0.5*max_fpr**2)/0.5 * (standard_auc-0.5))
+   return pauc
 
 def run_training(args):
     """Build the training pipeline and save the best checkpoint."""
@@ -36,6 +50,10 @@ def run_training(args):
     optimizer = torch.optim.Adam(model.parameters(), lr=args.lr) #define the optimizer
     print("Model initialized and ready for training.")
 
+    best_pauc = -float("inf")
+    args.checkpoint.parent.mkdir(parents=True, exist_ok=True) #create output directory if it doesn't exist
+
+
     for epoch in range(args.epochs):
        model.train() #set model to training mode
        running_loss = 0.0
@@ -51,6 +69,29 @@ def run_training(args):
     train_loss = running_loss / len(train_dataset)
     print(f"Epoch {epoch+1}/{args.epochs}, Training Loss: {train_loss:.4f}")
 
+    model.eval()
+    val_running_loss = 0.0
+    all_targets = []
+    all_probabilities = []
+    with torch.no_grad():
+        for batch in val_loader:
+            images = batch["image"].to(device) #move images to the specified device
+            targets = batch["target"].float().to(device) #move targets to the specified device and convert to float
+            logits = model(images) #forward pass through the model
+            loss = criterion(logits, targets) #compute the loss
+            val_running_loss += loss.item() * images.size(0) #accumulate the loss
+            probabilities = torch.sigmoid(logits) #convert logits to probabilities using sigmoid
+            all_targets.extend(targets.cpu().tollist()) #move targets to CPU and convert to list
+            all_probabilities.extend(probabilities.cpu().tollist()) #move probabilities to CPU and convert to list
+    val_loss = val_running_loss / len(val_dataset)
+    auc = roc_auc_score(all_targets, all_probabilities) #compute AUC score
+    pauc = compute_auc(all_targets, all_probabilities) #compute pAUC score
+    print(f"Epoch {epoch+1}/{args.epochs}, Validation Loss: {val_loss:.4f}, AUC: {auc:.4f}, pAUC: {pauc:.4f}")
+
+    if pauc > best_pauc:
+        best_pauc = pauc
+        torch.save(model.state_dict(), args.checkpoint) #save the model checkpoint
+        print(f"New best pAUC: {best_pauc:.4f}")
 
 def run_prediction(args):
   """Load a checkpoint and export submission.csv."""
