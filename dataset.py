@@ -109,36 +109,29 @@ class ISICDataset(Dataset):
         self.transform = transform
         self.training = training
 
+        self._file = None
+
+        self.isic_ids = self.metadata["isic_id"].tolist()
+        if self.training:
+            self.targets = self.metadata["target"].tolist()
+
 
     def __len__(self):
-        return len(self.metadata)
+        return len(self.isic_ids)
 
 
     def __getitem__(self, index):
-        row = self.metadata.iloc[index]
-        isic_id = row["isic_id"]
+        isic_id = self.isic_ids[index]
 
-        # TODO: Open the HDF5 file using h5py.File.
-        # TODO: Read the encoded image bytes using isic_id as the key.
-        # Hint: Decode the bytes using io.BytesIO and PIL.Image.
-        # TODO: Convert the image to RGB and apply self.transform.
-        # TODO: Return a dictionary following the contract above.
-        # Include target only when self.training is True.
-        #
-        # Use a context manager for the HDF5 file. Do not share an
-        # open file handle between DataLoader workers.
-        with h5py.File(self.image_path, "r") as file: #read the HDF5 file using h5py
-            image_bytes = file[isic_id][()] #read the encoded image bytes using isic_id as the key
-        with Image.open(io.BytesIO(image_bytes)) as img: #decode the bytes using io.BytesIO and PIL.Image
-            image = img.convert("RGB") #convert the image to RGB
-        image = self.transform(image) #apply the transform
+        if self._file is None:
+            self._file = h5py.File(self.image_path, "r")
 
-        #create the output dictionary
+        image_bytes = self._file[isic_id][()]
+        with Image.open(io.BytesIO(image_bytes)) as img:
+            image = img.convert("RGB")
+        image = self.transform(image)
+
         output = {"image": image, "isic_id": isic_id}
         if self.training:
-            target = row["target"]
-            output["target"] = torch.tensor(target, dtype=torch.float32) #add the target to the output dictionary if training is True
+            output["target"] = torch.tensor(self.targets[index], dtype=torch.float32)
         return output
-
-
-        raise NotImplementedError(f"TODO: load image {isic_id}")
