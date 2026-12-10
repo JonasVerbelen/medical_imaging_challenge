@@ -46,7 +46,15 @@ def run_training(args):
 
     print(f"Training samples: {len(train_dataset)}, Validation samples: {len(val_dataset)}")
     model = SkinLesionClassifier().to(device) #initialize the model and move it to the specified device
-    criterion = nn.BCEWithLogitsLoss() #define the loss function for binary classification
+
+    num_positive = (train_metadata["target"]==1).sum() #eerste aanpassing: class imbalance
+    num_negative = (train_metadata["target"]==0).sum()
+    pos_weight = torch.tensor([num_negative / num_positive], dtype=torch.float32, device=device) #calculate positive class weight for BCEWithLogitsLoss to handle class imbalance
+    print(f"Positive class weight: {pos_weight.item():.4f}")
+
+
+    criterion = nn.BCEWithLogitsLoss(pos_weight=pos_weight) #define the loss function for binary classification
+    val_criterion = nn.BCEWithLogitsLoss()
     optimizer = torch.optim.Adam(model.parameters(), lr=args.lr) #define the optimizer
     print("Model initialized and ready for training.")
 
@@ -78,7 +86,7 @@ def run_training(args):
                 images = batch["image"].to(device) #move images to the specified device
                 targets = batch["target"].float().to(device) #move targets to the specified device and convert to float
                 logits = model(images) #forward pass through the model
-                loss = criterion(logits, targets) #compute the loss
+                loss = val_criterion(logits, targets) #compute the loss
                 val_running_loss += loss.item() * images.size(0) #accumulate the loss
                 probabilities = torch.sigmoid(logits) #convert logits to probabilities using sigmoid
                 all_targets.extend(targets.cpu().tolist()) #move targets to CPU and convert to list
