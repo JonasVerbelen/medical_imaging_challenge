@@ -49,7 +49,7 @@ def run_training(args):
 
     num_positive = (train_metadata["target"]==1).sum() #eerste aanpassing: class imbalance
     num_negative = (train_metadata["target"]==0).sum()
-    pos_weight = torch.tensor([num_negative / num_positive], dtype=torch.float32, device=device) #calculate positive class weight for BCEWithLogitsLoss to handle class imbalance
+    pos_weight = torch.tensor([100.0], dtype=torch.float32, device=device) #calculate positive class weight for BCEWithLogitsLoss to handle class imbalance
     print(f"Positive class weight: {pos_weight.item():.4f}")
 
 
