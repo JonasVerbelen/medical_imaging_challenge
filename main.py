@@ -43,7 +43,7 @@ def run_training(args):
 
     num_positive = (train_metadata["target"]==1).sum() #count number of positive samples in training set
     num_negative = (train_metadata["target"]==0).sum() #count number of
-    positive_fraction = 0.1
+    positive_fraction = 0.05
     positive_weight = positive_fraction / num_positive #calculate weight for positive samples
     negative_weight = (1 - positive_fraction) / num_negative #calculate weight for negative samples
     sample_weights = torch.tensor([positive_weight if target == 1 else negative_weight for target in train_metadata["target"]], dtype=torch.float32) #create a tensor of sample weights based on the target labels
