@@ -9,7 +9,7 @@ from dataset import (
 import torch
 from torch.utils.data import DataLoader, WeightedRandomSampler
 from torch import nn
-from model import SkinLesionClassifier, predict
+from model import SkinLesionClassifier, predict, ResNet18Classifier
 import pandas as pd
 import numpy as np
 from sklearn.metrics import roc_auc_score
@@ -55,7 +55,7 @@ def run_training(args):
     val_loader = DataLoader(val_dataset, batch_size=args.batch_size, shuffle=False, num_workers=args.num_workers) #create validation dataloader
 
     print(f"Training samples: {len(train_dataset)}, Validation samples: {len(val_dataset)}")
-    model = SkinLesionClassifier().to(device) #initialize the model and move it to the specified device
+    model = ResNet18Classifier(pretrained=True).to(device) #initialize the model and move it to the specified device
 
     # num_positive = (train_metadata["target"]==1).sum() #eerste aanpassing: class imbalance
     # num_negative = (train_metadata["target"]==0).sum()
@@ -118,7 +118,7 @@ def run_prediction(args):
     test_transforms = build_transforms(args.image_size, training=False) #build data augmentation transforms for testing
     test_dataset = ISICDataset(test_metadata, args.data_dir / "test-image.hdf5", test_transforms, training=False) #create test dataset
     test_loader = DataLoader(test_dataset, batch_size=args.batch_size, shuffle=False, num_workers=args.num_workers) #create test dataloader
-    model = SkinLesionClassifier().to(device) #initialize the model and move it to the specified device
+    model = ResNet18Classifier(pretrained=True).to(device) #initialize the model and move it to the specified device
     model.load_state_dict(torch.load(args.checkpoint, map_location=device)) #load the model checkpoint
 
     isic_ids, probabilities = predict(model, test_loader, device) #generate predictions using the model
