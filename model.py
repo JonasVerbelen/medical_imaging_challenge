@@ -2,7 +2,7 @@
 from torch import nn
 import torch
 from torchvision.models import resnet18, ResNet18_Weights
-
+from torchvision.models import efficientnet_b0, EfficientNet_B0_Weights
 
 class SkinLesionClassifier(nn.Module):
     def __init__(self):
@@ -67,6 +67,17 @@ class ResNet18Classifier(nn.Module):
         self.model = resnet18(weights=weights)
         num_features = self.model.fc.in_features
         self.model.fc = nn.Linear(num_features, 1)  # Binary classification
+
+    def forward(self, images):
+        logits = self.model(images)
+        return logits.squeeze(1)  # Ensure shape is [B] instead of [B, 1]
+class efficientNetB0Classifier(nn.Module):
+    def __init__(self, pretrained=True):
+        super().__init__()
+        weights = EfficientNet_B0_Weights.DEFAULT if pretrained else None
+        self.model = efficientnet_b0(weights=weights)
+        num_features = self.model.classifier[1].in_features
+        self.model.classifier[1] = nn.Linear(num_features, 1)  # Binary classification
 
     def forward(self, images):
         logits = self.model(images)
