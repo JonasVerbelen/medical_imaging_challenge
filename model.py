@@ -1,6 +1,7 @@
 
 from torch import nn
 import torch
+from torchvision.models import resnet18, ResNet18_Weights
 
 
 class SkinLesionClassifier(nn.Module):
@@ -59,7 +60,17 @@ class SkinLesionClassifier(nn.Module):
         logits = self.classifier(features) #apply classification head
         return logits.squeeze(1)  # Ensure shape is [B] instead of [B, 1]
 
+class ResNet18Classifier(nn.Module):
+    def __init__(self,pretrained=True):
+        super().__init__()
+        weights = ResNet18_Weights.DEFAULT if pretrained else None
+        self.model = resnet18(weights=weights)
+        num_features = self.model.fc.in_features
+        self.model.fc = nn.Linear(num_features, 1)  # Binary classification
 
+    def forward(self, images):
+        logits = self.model(images)
+        return logits.squeeze(1)  # Ensure shape is [B] instead of [B, 1]
 
 def predict(model, loader, device):
     """Generate predictions."""
