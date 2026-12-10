@@ -7,7 +7,7 @@ from dataset import (
     split_metadata,
 )
 import torch
-from torch.utils.data import DataLoader
+from torch.utils.data import DataLoader, WeightedRandomSampler
 from torch import nn
 from model import SkinLesionClassifier, predict
 import pandas as pd
@@ -41,19 +41,29 @@ def run_training(args):
     train_dataset = ISICDataset(train_metadata, args.data_dir / "train-image.hdf5", train_transforms, training=True) #create training dataset
     val_dataset = ISICDataset(val_metadata, args.data_dir / "train-image.hdf5", val_transforms, training=True) #create validation dataset
 
-    train_loader = DataLoader(train_dataset, batch_size=args.batch_size, shuffle=True, num_workers=args.num_workers) #create training dataloader
+    num_positive = (train_metadata["target"]==1).sum() #count number of positive samples in training set
+    num_negative = (train_metadata["target"]==0).sum() #count number of
+    positive_fraction = 0.1
+    positive_weight = positive_fraction / num_positive #calculate weight for positive samples
+    negative_weight = (1 - positive_fraction) / num_negative #calculate weight for negative samples
+    sample_weights = torch.tensor([positive_weight if target == 1 else negative_weight for target in train_metadata["target"]], dtype=torch.float32) #create a tensor of sample weights based on the target labels
+    sampler = WeightedRandomSampler(sample_weights, len(sample_weights), replacement=True) #create a weighted random sampler for the training dataset
+
+    print(f"Target positive sampling fraction: {positive_fraction:.1%}")
+
+    train_loader = DataLoader(train_dataset, batch_size=args.batch_size, sampler=sampler, num_workers=args.num_workers) #create training dataloader
     val_loader = DataLoader(val_dataset, batch_size=args.batch_size, shuffle=False, num_workers=args.num_workers) #create validation dataloader
 
     print(f"Training samples: {len(train_dataset)}, Validation samples: {len(val_dataset)}")
     model = SkinLesionClassifier().to(device) #initialize the model and move it to the specified device
 
-    num_positive = (train_metadata["target"]==1).sum() #eerste aanpassing: class imbalance
-    num_negative = (train_metadata["target"]==0).sum()
-    pos_weight = torch.tensor([100.0], dtype=torch.float32, device=device) #calculate positive class weight for BCEWithLogitsLoss to handle class imbalance
-    print(f"Positive class weight: {pos_weight.item():.4f}")
+    # num_positive = (train_metadata["target"]==1).sum() #eerste aanpassing: class imbalance
+    # num_negative = (train_metadata["target"]==0).sum()
+    # pos_weight = torch.tensor([100.0], dtype=torch.float32, device=device) #calculate positive class weight for BCEWithLogitsLoss to handle class imbalance
+    # print(f"Positive class weight: {pos_weight.item():.4f}")
 
 
-    criterion = nn.BCEWithLogitsLoss(pos_weight=pos_weight) #define the loss function for binary classification
+    criterion = nn.BCEWithLogitsLoss() #define the loss function for binary classification
     val_criterion = nn.BCEWithLogitsLoss()
     optimizer = torch.optim.Adam(model.parameters(), lr=args.lr) #define the optimizer
     print("Model initialized and ready for training.")
