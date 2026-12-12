@@ -43,19 +43,21 @@ def run_training(args):
 
     num_positive = (train_metadata["target"]==1).sum() #count number of positive samples in training set
     num_negative = (train_metadata["target"]==0).sum() #count number of
-    positive_fraction = 0.05
+    positive_fraction = 0.02
     positive_weight = positive_fraction / num_positive #calculate weight for positive samples
     negative_weight = (1 - positive_fraction) / num_negative #calculate weight for negative samples
     sample_weights = torch.tensor([positive_weight if target == 1 else negative_weight for target in train_metadata["target"]], dtype=torch.float32) #create a tensor of sample weights based on the target labels
-    sampler = WeightedRandomSampler(sample_weights, len(sample_weights), replacement=True) #create a weighted random sampler for the training dataset
-
+    epoch_samples = min(len(sample_weights), 80000)
+    sampler = WeightedRandomSampler(sample_weights, epoch_samples, replacement=True)
+    
     print(f"Target positive sampling fraction: {positive_fraction:.1%}")
 
-    train_loader = DataLoader(train_dataset, batch_size=args.batch_size, sampler=sampler, num_workers=args.num_workers) #create training dataloader
-    val_loader = DataLoader(val_dataset, batch_size=args.batch_size, shuffle=False, num_workers=args.num_workers) #create validation dataloader
+    use_persistent = args.num_workers > 0
+    train_loader = DataLoader(train_dataset, batch_size=args.batch_size, sampler=sampler, num_workers=args.num_workers, pin_memory=True, persistent_workers=use_persistent)
+    val_loader = DataLoader(val_dataset, batch_size=args.batch_size, shuffle=False, num_workers=args.num_workers, pin_memory=True, persistent_workers=use_persistent)
 
     print(f"Training samples: {len(train_dataset)}, Validation samples: {len(val_dataset)}")
-    model = efficientNetB0Classifier(pretrained=False).to(device) #initialize the model and move it to the specified device
+    model = efficientNetB0Classifier(pretrained=True).to(device) #initialize the model and move it to the specified device
 
     # num_positive = (train_metadata["target"]==1).sum() #eerste aanpassing: class imbalance
     # num_negative = (train_metadata["target"]==0).sum()
@@ -65,7 +67,8 @@ def run_training(args):
 
     criterion = nn.BCEWithLogitsLoss() #define the loss function for binary classification
     val_criterion = nn.BCEWithLogitsLoss()
-    optimizer = torch.optim.Adam(model.parameters(), lr=args.lr) #define the optimizer
+    optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs)
     print("Model initialized and ready for training.")
 
     best_pauc = -float("inf")
@@ -84,7 +87,7 @@ def run_training(args):
            loss.backward() #backward pass to compute gradients
            optimizer.step() #update model parameters
            running_loss += loss.item() * images.size(0) #accumulate the loss
-       train_loss = running_loss / len(train_dataset)
+       train_loss = running_loss / epoch_samples
        print(f"Epoch {epoch+1}/{args.epochs}, Training Loss: {train_loss:.4f}")
 
        model.eval()
@@ -110,6 +113,8 @@ def run_training(args):
            best_pauc = pauc
            torch.save(model.state_dict(), args.checkpoint) #save the model checkpoint
            print(f"New best pAUC: {best_pauc:.4f}")
+
+       scheduler.step()
 
 def run_prediction(args):
     """Load a checkpoint and export submission.csv."""
@@ -148,7 +153,7 @@ if __name__ == "__main__":
   parser.add_argument("--epochs", type=int, default=5)
   parser.add_argument("--batch-size", type=int, default=32)
   parser.add_argument("--image-size", type=int, default=224)
-  parser.add_argument("--lr", type=float, default=1e-3)
+  parser.add_argument("--lr", type=float, default=3e-4)
   parser.add_argument("--seed", type=int, default=42)
   parser.add_argument("--num-workers", type=int, default=0)
 
