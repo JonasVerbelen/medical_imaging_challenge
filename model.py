@@ -77,10 +77,8 @@ class efficientNetB0Classifier(nn.Module):
         weights = EfficientNet_B0_Weights.DEFAULT if pretrained else None
         self.model = efficientnet_b0(weights=weights)
         num_features = self.model.classifier[1].in_features
-        self.model.classifier = nn.Sequential(
-            nn.Dropout(p=0.3),
-            nn.Linear(num_features, 1),  # Binary classification
-        )
+        self.model.classifier[1] = nn.Linear(num_features, 1)  # Binary classification
+
     def forward(self, images):
         logits = self.model(images)
         return logits.squeeze(1)  # Ensure shape is [B] instead of [B, 1]
