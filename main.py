@@ -43,7 +43,7 @@ def run_training(args):
 
     num_positive = (train_metadata["target"]==1).sum() #count number of positive samples in training set
     num_negative = (train_metadata["target"]==0).sum() #count number of
-    positive_fraction = 0.015
+    positive_fraction = 0.02
     positive_weight = positive_fraction / num_positive #calculate weight for positive samples
     negative_weight = (1 - positive_fraction) / num_negative #calculate weight for negative samples
     sample_weights = torch.tensor([positive_weight if target == 1 else negative_weight for target in train_metadata["target"]], dtype=torch.float32) #create a tensor of sample weights based on the target labels
@@ -67,7 +67,7 @@ def run_training(args):
 
     criterion = nn.BCEWithLogitsLoss() #define the loss function for binary classification
     val_criterion = nn.BCEWithLogitsLoss()
-    optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-2)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs)
     print("Model initialized and ready for training.")
 
@@ -153,7 +153,7 @@ if __name__ == "__main__":
   parser.add_argument("--epochs", type=int, default=5)
   parser.add_argument("--batch-size", type=int, default=32)
   parser.add_argument("--image-size", type=int, default=224)
-  parser.add_argument("--lr", type=float, default=1e-4)
+  parser.add_argument("--lr", type=float, default=3e-4)
   parser.add_argument("--seed", type=int, default=42)
   parser.add_argument("--num-workers", type=int, default=0)
 
