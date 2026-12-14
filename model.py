@@ -93,8 +93,11 @@ def predict(model, loader, device):
     with torch.no_grad():
         for batch in loader: 
             images = batch["image"].to(device) # zet de images op het juiste device (CPU of GPU)
-            logits = model(images) # voer de images door het model om de logits te krijgen
-            probs = torch.sigmoid(logits) #geef de kansen dat de images tot de positieve klasse behoren door de sigmoid functie toe te passen op de logits
+            probs1 = torch.sigmoid(model(images)) #voer de images door het model en pas sigmoid toe om de kansen te krijgen dat de images tot de positieve klasse behoren
+            probs2 = torch.sigmoud(model(torch.flip(images, dims=[3]))) #voer de horizontaal gespiegeld images door het model en pas sigmoid toe om de kansen te krijgen dat de images tot de positieve klasse behoren
+            probs3 = torch.sigmoid(model(torch.flip(images, dims=[2]))) #voer de verticaal gespiegeld images door het model en pas sigmoid toe om de kansen te krijgen dat de images tot de positieve klasse behoren
+            probs4 = torch.sigmoid(model(torch.flip(images, dims=[2, 3]))) #voer de horizontaal en verticaal gespiegeld images door het model en pas sigmoid toe om de kansen te krijgen dat de images tot de positieve klasse behoren
+            probs = (probs1 + probs2 + probs3 + probs4) / 4 #gemiddelde van de kansen van de originele en gespiegeld images
 
             isic_ids.extend(batch["isic_id"]) # voeg de isic_ids van de batch toe aan de lijst van alle isic_ids
             probabilities.extend(probs.cpu().tolist()) #voeg de kansen van de batch toe aan de lijst van alle kansen, eerst omzetten naar CPU en dan naar een lijst
