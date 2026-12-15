@@ -94,7 +94,7 @@ def predict(model, loader, device):
         for batch in loader: 
             images = batch["image"].to(device) # zet de images op het juiste device (CPU of GPU)
             probs1 = torch.sigmoid(model(images)) #voer de images door het model en pas sigmoid toe om de kansen te krijgen dat de images tot de positieve klasse behoren
-            probs2 = torch.sigmoud(model(torch.flip(images, dims=[3]))) #voer de horizontaal gespiegeld images door het model en pas sigmoid toe om de kansen te krijgen dat de images tot de positieve klasse behoren
+            probs2 = torch.sigmoid(model(torch.flip(images, dims=[3]))) #voer de horizontaal gespiegeld images door het model en pas sigmoid toe om de kansen te krijgen dat de images tot de positieve klasse behoren
             probs3 = torch.sigmoid(model(torch.flip(images, dims=[2]))) #voer de verticaal gespiegeld images door het model en pas sigmoid toe om de kansen te krijgen dat de images tot de positieve klasse behoren
             probs4 = torch.sigmoid(model(torch.flip(images, dims=[2, 3]))) #voer de horizontaal en verticaal gespiegeld images door het model en pas sigmoid toe om de kansen te krijgen dat de images tot de positieve klasse behoren
             probs = (probs1 + probs2 + probs3 + probs4) / 4 #gemiddelde van de kansen van de originele en gespiegeld images
